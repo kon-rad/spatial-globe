@@ -1,0 +1,16 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+recordings/
+
+__pycache__/
+*.pyc
+data/
+*.sqlite*

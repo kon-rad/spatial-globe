@@ -52,3 +52,7 @@ python3 -m unittest discover -s server -v
 ```
 
 In the app, fetch earthquakes, press Record, fetch another update, then Stop. Use Share to export the NDJSON session. Import it and move the event-position slider, then Return to Live. The initial globe is a plain sphere. Replay is event-position based. Recordings use plain NDJSON. Segmented archives, hashes, crash recovery, textured terrain and continuous feed scheduling remain planned.
+
+## License
+
+Original code is available under the MIT license. External provider data retains its own terms.

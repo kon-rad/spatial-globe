@@ -74,17 +74,65 @@ final class GlobeModel {
                 if let previous = live.entities[event.entityKey], previous.rev == event.rev { return previous }
                 return event
             }
-            var next = live
-            try next.applyBatch(stableEvents)
-            if recording, let url = activeRecording {
-                let nextRecording = recordedEvents + stableEvents
-                try Recording.save(events: nextRecording, to: url)
-                recordedEvents = nextRecording
-            }
-            live = next
-            if !replaying { displayed = live }
+            try commit(stableEvents)
             status = "Loaded \(events.count) USGS earthquakes. Reports may be revised."
         } catch { status = "Earthquake update failed: \(error.localizedDescription)" }
+    }
+
+    private func commit(_ events: [SpatialEvent]) throws {
+        var next = live
+        try next.applyBatch(events)
+        if recording, let url = activeRecording {
+            let nextRecording = recordedEvents + events
+            try Recording.save(events: nextRecording, to: url)
+            recordedEvents = nextRecording
+        }
+        live = next
+        if !replaying { displayed = live }
+    }
+
+    var destination = Place(lat: 3.1579, lon: 101.7123)
+    var districtID = UUID()
+    var district: District?
+    var exportURL: URL?
+    var streetIndex = 0
+    var walking = false
+    private var flightTime = 0
+
+    func loadArena(city: Bool) async {
+        guard !busy, !replaying else { return }
+        busy = true
+        defer { busy = false }
+        let center = destination
+        let coords = "\(center.lat),\(center.lon)"
+        do {
+            let query = "[out:json][timeout:10];(way[highway](around:180,\(coords));way[building](around:180,\(coords)););out geom 250;"
+            var parts = URLComponents(string: city ? "https://overpass-api.de/api/interpreter" : "https://alphaarena.store/api/flights")!
+            parts.queryItems = city ? [.init(name: "data", value: query)] :
+                [.init(name: "lat", value: String(center.lat)), .init(name: "lon", value: String(center.lon))]
+            var request = URLRequest(url: parts.url!, timeoutInterval: 25)
+            request.setValue("SpatialGlobe/1.0 (https://github.com/kon-rad/spatial-globe)", forHTTPHeaderField: "User-Agent")
+            let (data,response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, data.count < 12000000 else { throw URLError(.badServerResponse) }
+            guard !replaying else { return }
+            if city {
+                let block = try await Task.detached { try District.load(data, origin: center) }.value
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("District.json")
+                try JSONEncoder().encode(block).write(to: url, options: .atomic)
+                districtID = UUID()
+                district = block
+                streetIndex = 0
+                exportURL = url
+                status = "District ready. Heights are approximate."
+            } else {
+                let current = live.entities.values.filter { $0.layer == Arena.layer }
+                let batch = try await Task.detached { try Arena.flights(data, near: center, previous: current) }.value
+                guard let first = batch.first, first.rev > flightTime else { status = "No newer flight snapshot."; return }
+                try commit(batch)
+                flightTime = first.rev
+                status = "AlphaArena · \(batch.filter { $0.op == .upsert }.count) aircraft · \(first.observedAt)"
+            }
+        } catch { status = "Could not load \(city ? "streets" : "flights"). \(error.localizedDescription)" }
     }
 
     func toggleRecording() {
@@ -103,7 +151,7 @@ final class GlobeModel {
             recordedEvents = events
             activeRecording = url
             recording = true
-            status = "Recording USGS events locally. Fetch updates to add observations."
+            status = "Recording live events locally. Fetch updates to add observations."
         } catch { status = "Could not start recording: \(error.localizedDescription)" }
     }
 

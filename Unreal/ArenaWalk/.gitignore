@@ -1,0 +1,8 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Content/District.json
+*.xcworkspace/
+*.sln
+Content/Districts/*.json

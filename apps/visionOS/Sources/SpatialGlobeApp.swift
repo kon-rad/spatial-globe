@@ -10,6 +10,15 @@ struct SpatialGlobeApp: App {
         WindowGroup {
             ControlPanel(model: model)
         }
+        WindowGroup(id: "district") {
+            DistrictView(model: model, lifeSize: false)
+        }
+        .windowStyle(.volumetric)
+        .defaultSize(width: 0.8, height: 0.8, depth: 0.8, in: .meters)
+        ImmersiveSpace(id: "street") {
+            DistrictView(model: model, lifeSize: true)
+                .onDisappear { model.walking = false }
+        }.immersionStyle(selection: .constant(.mixed), in: .mixed)
         WindowGroup(id: "globe") {
             GlobeView(model: model)
         }
@@ -21,6 +30,8 @@ struct SpatialGlobeApp: App {
 struct GlobeView: View {
     let model: GlobeModel
     @State private var rotation = 0.0
+    @State private var focused = false
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         RealityView { content in
@@ -34,9 +45,17 @@ struct GlobeView: View {
             guard let root = content.entities.first else { return }
             root.orientation = simd_quatf(angle: Float(rotation), axis: [0, 1, 0])
             for child in root.children.filter({ $0.name == "observation" }) { child.removeFromParent() }
+            if focused && !model.replaying,
+               let pin = try? Geodesy.globePosition(longitude: model.destination.lon, latitude: model.destination.lat, radius: 0.27) {
+                root.orientation = simd_quatf(from: simd_normalize(pin), to: SIMD3<Float>(0,0,1))
+                let marker = ModelEntity(mesh: .generateSphere(radius: 0.009), materials: [UnlitMaterial(color: .systemMint)])
+                marker.name = "observation"
+                marker.position = pin
+                root.addChild(marker)
+            }
             for observation in model.points {
                 let marker = ModelEntity(mesh: .generateSphere(radius: 0.005),
-                                         materials: [UnlitMaterial(color: .orange)])
+                                         materials: [UnlitMaterial(color: observation.source.hasPrefix("AlphaArena") ? .cyan : .orange)])
                 marker.name = "observation"
                 guard let position = try? Geodesy.globePosition(
                     longitude: observation.longitude, latitude: observation.latitude, radius: 0.265
@@ -47,9 +66,15 @@ struct GlobeView: View {
         }
         .overlay(alignment: .bottom) {
             HStack {
-                Button("Rotate left", systemImage: "arrow.counterclockwise") { rotation -= .pi / 8 }
-                Button("Reset") { rotation = 0 }
-                Button("Rotate right", systemImage: "arrow.clockwise") { rotation += .pi / 8 }
+                Button("Rotate left", systemImage: "arrow.counterclockwise") { focused = false; rotation -= .pi / 8 }
+                if !model.replaying {
+                    Button("Locate city") { focused = true }
+                    if model.district != nil {
+                        Button("Zoom to district") { openWindow(id: "district") }
+                    }
+                }
+                Button("Reset") { focused = false; rotation = 0 }
+                Button("Rotate right", systemImage: "arrow.clockwise") { focused = false; rotation += .pi / 8 }
             }
             .padding()
             .glassBackgroundEffect()
@@ -77,7 +102,7 @@ struct ControlPanel: View {
                         model.toggleRecording()
                     }.disabled(model.replaying)
                     Button("Import event recording", systemImage: "square.and.arrow.down") { importing = true }
-                        .disabled(model.recording)
+                        .disabled(model.recording || model.busy || model.walking)
                     if model.replaying {
                         Slider(value: $model.replayFraction, in: 0...1)
                             .onChange(of: model.replayFraction) { _, _ in model.seek() }
@@ -85,11 +110,12 @@ struct ControlPanel: View {
                         Button("Return to live") { model.returnToLive() }
                     }
                 }
+                CityControls(model: model)
                 if !model.recordings.isEmpty {
                     Section("Local recordings") {
                         ForEach(model.recordings, id: \.self) { url in
                             Button(url.deletingPathExtension().lastPathComponent) { model.replay(url) }
-                                .disabled(model.recording)
+                                .disabled(model.recording || model.busy || model.walking)
                             ShareLink(item: url) { Label("Export recording", systemImage: "square.and.arrow.up") }
                         }
                     }

@@ -56,3 +56,17 @@ In the app, fetch earthquakes, press Record, fetch another update, then Stop. Us
 ## License
 
 Original code is available under the MIT license. External provider data retains its own terms.
+
+## AlphaArena and district exploration
+
+Start with KLCC or enter a place and choose Locate. Check the returned name and coordinates. Nearest flights queries the public AlphaArena flight snapshot and displays up to 100 aircraft in cyan. The timestamp describes the snapshot. Refresh manually. Recording includes these observations and removes aircraft that leave the selection on a later snapshot. City geometry is separate from event recordings.
+
+Load district requests nearby streets and building outlines directly from Overpass. Open globe → Locate city → Zoom to district, or select Tabletop. Use the slider to inspect the block. Enter street opens a mixed immersive RealityKit space. Tap a street to jump to its midpoint or use the panel controls. Exit street returns to the workspace. The view uses approximate walls, guessed heights where absent and flat streets without route validation. It is unsuitable for real-world navigation.
+
+Search sends place text to Apple. The flight and district actions send the selected coordinates to their respective services. The public Overpass instance is for low-volume development. Coverage and availability vary. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. District exports include the location and source credit.
+
+### Experimental Unreal project
+
+Unreal export shares District.json. Copy it to Unreal/ArenaWalk/Content/Districts/District.json before opening ArenaWalk.uproject in a source-capable UE5 editor. Create the Districts folder if needed. The file is excluded from Git. Build ArenaWalkEditor, press Play on the Entry map and use WASD and left/right arrows. The game mode reads local version 1 strips in metres, instances street and wall cubes and attempts to spawn a walking character on a free street. Missing data leaves the character stationary. No API keys are needed.
+
+This is a separate, uncompiled Unreal prototype. The native app does not launch Unreal. Packaging, lighting, collision, headset controls, tracking origin and performance need validation. No Cesium binary, Google imagery or Gaussian splats ship here.

@@ -37,6 +37,7 @@ struct CityControls: View {
             }.disabled(model.busy || model.walking || model.replaying)
             Text("\(place) · \(model.destination.lat, specifier: "%.4f"), \(model.destination.lon, specifier: "%.4f")")
             HStack {
+                Button("3D city") { openWindow(id:"cityMap") }
                 Button("Nearest flights") { Task { await model.loadArena(city: false) } }
                 Button("Load district") { Task { await model.loadArena(city: true) } }
             }.disabled(model.busy || model.walking || model.replaying)

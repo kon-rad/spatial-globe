@@ -3,7 +3,7 @@ import Observation
 import GlobeCore
 import UniformTypeIdentifiers
 
-struct ObservationPoint: Identifiable {
+struct ObservationPoint: Identifiable, Equatable {
     let id: String
     let title: String
     let latitude: Double

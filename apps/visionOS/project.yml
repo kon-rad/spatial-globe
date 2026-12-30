@@ -9,11 +9,12 @@ targets:
     type: application
     platform: visionOS
     deploymentTarget: "2.0"
-    sources: [Sources]
+    sources: [Sources, Resources]
     dependencies:
       - package: GlobeCore
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.argo.spatialglobe
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
